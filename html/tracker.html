@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Daily Workout Popup</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <style>
+    * { 
+      font-family: "Press Start 2P", cursive; 
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f2f3f7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    #app {
+      width: 420px;
+      height: 300px;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      position: relative;
+      background-size: cover;
+      background-position: center;
+    }
+
+    #app::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(2px);
+      z-index: 0;
+    }
+
+    #app > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* popup card inside */
+    #daily-popup {
+      margin: 40px auto 0 auto;
+      padding: 16px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.9);
+      text-align: center;
+      max-width: 360px;
+      display: none; /* we decide in JS whether to show it */
+    }
+
+    #daily-popup p {
+      font-size: 11px;
+      margin-bottom: 12px;
+    }
+
+    .popup-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+
+    #popup-yes {
+      background: #22b573;
+      color: white;
+    }
+
+    #popup-no {
+      background: #5f6afc;
+      color: white;
+    }
+
+    #status-msg {
+      font-size: 9px;
+      text-align: center;
+      margin-top: 8px;
+      min-height: 14px;
+    }
+
+    #debug-line {
+      font-size: 8px;
+      text-align: center;
+      margin-top: 4px;
+      opacity: 0.5; /* you can delete this later */
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- main daily prompt -->
+    <div id="daily-popup">
+      <p>Did you work out today?</p>
+      <button id="popup-yes" class="popup-btn">Yes</button>
+      <button id="popup-no" class="popup-btn">No</button>
+    </div>
+
+    <div id="status-msg"></div>
+    <div id="debug-line"></div> <!-- only for you while testing -->
+
+    <!-- success box (Yes) -->
+    <div id="success-box" style="
+      display:none;
+      margin: 40px auto 0 auto;
+      padding: 16px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.9);
+      text-align: center;
+      max-width: 360px;">
+      <p id="success-title" style="font-size: 12px; margin-bottom: 10px;">Great job!</p>
+      <p id="success-weekly" style="font-size: 10px; margin-bottom: 6px;"></p>
+      <p id="success-total" style="font-size: 10px; margin-bottom: 6px;"></p>
+      <p id="success-streak" style="font-size: 10px;"></p>
+    </div>
+
+    <!-- sad box (No) -->
+    <div id="sad-box" style="
+      display:none;
+      margin: 40px auto 0 auto;
+      padding: 16px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.9);
+      text-align: center;
+      max-width: 360px;">
+      <p id="sad-title" style="font-size: 12px; margin-bottom: 10px;">Maybe tomorrow 💛</p>
+      <p id="sad-message" style="font-size: 10px; margin-bottom: 6px;">
+        You’ve got this. Don’t give up!
+      </p>
+    </div>
+
+    <!-- reward unlocked box -->
+    <div id="reward-box" style="
+  display:none;
+  margin: 40px auto 0 auto;
+  padding: 16px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.9);
+  text-align: center;
+  max-width: 360px;">
+
+  <p id="reward-title" style="font-size: 12px; margin-bottom: 10px;">
+    🎉 You reached your goal this week!
+  </p>
+
+  <p id="reward-reward" style="font-size: 10px; margin-bottom: 10px;"></p>
+
+  <button id="reward-yay-btn" style="
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 11px;
+    background: #22b573;
+    color: white;
+    margin-top: 4px;">
+    Yay!
+  </button>
+
+</div>
+  </div>
+
+  <script>
+    // ---------- BACKGROUND ----------
+    const bg = localStorage.getItem('background');
+    if (bg) {
+      document.getElementById('app').style.backgroundImage = `url('../${bg}')`;
+    }
+
+    const popupEl      = document.getElementById('daily-popup');
+    const statusMsgEl  = document.getElementById('status-msg');
+    const debugLineEl  = document.getElementById('debug-line');
+    const yesBtn       = document.getElementById('popup-yes');
+    const noBtn        = document.getElementById('popup-no');
+
+    const successBoxEl = document.getElementById('success-box');
+    const sadBoxEl     = document.getElementById('sad-box');
+
+    const goalPerWeek  = parseInt(localStorage.getItem('goal') || '0', 10);
+
+    // ---------- HELPERS ----------
+    function getWeekKey(date) {
+      const d = new Date(date);
+      const day = d.getDay(); // 0 = Sun, 1 = Mon...
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday
+      const monday = new Date(d.setDate(diff));
+      monday.setHours(0,0,0,0);
+      return monday.toISOString().slice(0,10); // YYYY-MM-DD
+    }
+
+    function toDayKey(date) {
+      const d = new Date(date);
+      d.setHours(0,0,0,0);
+      return d.toISOString().slice(0,10);
+    }
+
+    function loadLogs() {
+      try {
+        return JSON.parse(localStorage.getItem('logs') || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function countWeeklyWorkouts(logs, weekKey) {
+      let weekly = 0;
+      logs.forEach(ts => {
+        const d = new Date(ts);
+        if (getWeekKey(d) === weekKey) {
+          weekly += 1;
+        }
+      });
+      return weekly;
+    }
+
+    // ---------- WEEK + HISTORY STATE ----------
+    const today       = new Date();
+    const thisWeekKey = getWeekKey(today);
+
+    // prompt history: how many times we showed the Yes/No popup this week
+    let popupHistory = {};
+    try {
+      popupHistory = JSON.parse(localStorage.getItem('popupHistory') || "{}");
+    } catch {
+      popupHistory = {};
+    }
+    let promptsThisWeek = popupHistory[thisWeekKey] || 0;
+
+    // reward used history: which weeks have already claimed reward
+    let rewardUsedWeeks = {};
+    try {
+      rewardUsedWeeks = JSON.parse(localStorage.getItem('rewardUsedWeeks') || "{}");
+    } catch {
+      rewardUsedWeeks = {};
+    }
+
+    // weekly counter reset offsets: visual weekly count after reward use
+    let rewardResetOffsets = {};
+    try {
+      rewardResetOffsets = JSON.parse(localStorage.getItem('rewardResetOffsets') || "{}");
+    } catch {
+      rewardResetOffsets = {};
+    }
+
+    const rewardAlreadyUsedThisWeek = !!rewardUsedWeeks[thisWeekKey];
+    const rewardText = localStorage.getItem('reward') || "";
+
+    debugLineEl.textContent = `Goal: ${goalPerWeek} / Prompts this week: ${promptsThisWeek}`;
+
+    // decide whether to show the Yes/No popup
+    const shouldShowPopup = goalPerWeek > 0 && promptsThisWeek < goalPerWeek;
+
+    if (shouldShowPopup) {
+      popupEl.style.display = "block";
+    } else {
+      popupEl.style.display = "none";
+      statusMsgEl.textContent = "";
+    }
+
+    function recordPromptUsed() {
+      promptsThisWeek += 1;
+      popupHistory[thisWeekKey] = promptsThisWeek;
+      localStorage.setItem('popupHistory', JSON.stringify(popupHistory));
+      debugLineEl.textContent = `Goal: ${goalPerWeek} / Prompts this week: ${promptsThisWeek}`;
+    }
+
+    // ---------- SUCCESS / SAD / REWARD UI ----------
+    function showSuccessBox(logs) {
+      const fullWeekly = countWeeklyWorkouts(logs, thisWeekKey);
+      const offset = rewardResetOffsets[thisWeekKey] || 0;
+      const displayWeekly = Math.max(fullWeekly - offset, 0);
+
+      const total = logs.length;
+
+      const daySet = new Set(logs.map(ts => toDayKey(new Date(ts))));
+      let streak = 0;
+      let cursor = new Date();
+      while (true) {
+        const key = toDayKey(cursor);
+        if (daySet.has(key)) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      document.getElementById("success-weekly").textContent =
+        `This week: ${displayWeekly} / ${goalPerWeek}`;
+      document.getElementById("success-total").textContent =
+        `Total workouts: ${total}`;
+      document.getElementById("success-streak").textContent =
+        `Streak: ${streak} day${streak === 1 ? "" : "s"}`;
+
+      successBoxEl.style.display = "block";
+      sadBoxEl.style.display = "none";
+      document.getElementById("reward-box").style.display = "none";
+    }
+
+    function showSadBox() {
+      sadBoxEl.style.display = "block";
+      successBoxEl.style.display = "none";
+      document.getElementById("reward-box").style.display = "none";
+    }
+
+   const rewardBoxEl    = document.getElementById("reward-box");
+const rewardRewardEl = document.getElementById("reward-reward");
+const rewardYayBtn   = document.getElementById("reward-yay-btn");
+
+
+    function showRewardBox() {
+  successBoxEl.style.display = "none";
+  sadBoxEl.style.display = "none";
+
+  rewardRewardEl.textContent = rewardText
+    ? `Your reward: ${rewardText}`
+    : "You didn’t set a reward.";
+
+  rewardBoxEl.style.display = "block";
+}
+
+    // ---------- BUTTON HANDLERS ----------
+
+    // YES: log workout, update weekly + streak, then either show Reward or Success
+    yesBtn.addEventListener('click', () => {
+      let logs = loadLogs();
+      const now = Date.now();
+      logs.push(now);
+      localStorage.setItem('logs', JSON.stringify(logs));
+
+      recordPromptUsed();
+
+      const fullWeekly = countWeeklyWorkouts(logs, thisWeekKey);
+
+      if (goalPerWeek > 0 && fullWeekly >= goalPerWeek && !rewardAlreadyUsedThisWeek) {
+  popupEl.style.display = "none";
+  showRewardBox();
+} else {
+  popupEl.style.display = "none";
+  showSuccessBox(logs);
+}
+    });
+
+
+    // NO: count prompt, then show sad box
+    noBtn.addEventListener('click', () => {
+      recordPromptUsed();
+      popupEl.style.display = "none";
+      showSadBox();
+    });
+
+    // Mark reward as used: mark this week, and reset weekly counter visually
+   document.getElementById("reward-yay-btn").addEventListener("click", () => {
+  rewardBoxEl.style.display = "none";
+});
+
+  </script>
+</body>
+</html>

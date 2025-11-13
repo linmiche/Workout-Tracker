@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workout Popup Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/index.css">
+
+    <style>
+      * {
+  font-family: "Press Start 2P", cursive;
+}
+
+    body {
+      margin:0;
+      padding:0;
+      font-family: sans-serif;
+      background:#f2f3f7;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+    }
+    #app {
+      width:420px;
+      height:300px;
+      background:white;
+      border-radius:14px;
+      padding:20px;
+      box-shadow:0 4px 20px rgba(0,0,0,0.2);
+      background-image: url("../field.gif");   /* << RIGHT HERE */
+    background-size: cover;
+    background-position: center;
+    }
+
+    #app::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.3); /* change opacity here */
+  backdrop-filter: blur(2px); /* optional, makes it prettier */
+  z-index: 0;
+}
+
+/* make all real content sit above overlay */
+#app > * {
+  position: relative;
+  z-index: 1;
+}
+
+    button {
+      width:100%;
+      padding:10px;
+      margin-top:10px;
+      border:none;
+      background:#5f6afc;
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+    }
+
+    #bg-options {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.bg-thumb {
+  width: 80px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 3px solid transparent;
+  image-rendering: pixelated;
+}
+
+.bg-thumb:hover {
+  border-color: #ffffff;
+
+}
+
+.bg-thumb.selected {
+  border-color: #5f6afc;
+}
+
+#app h2 {
+  font-size: 19px;
+  margin-top: 30px;
+  background-color: #ffffff;
+  margin-bottom: 10px;
+  padding: 4px 4px;
+  border-radius:8px;
+}
+
+label {
+  font-size: 15px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+input {
+  display: inline-block;
+}
+
+
+#reward {
+  width: 185px;
+}
+  </style>
+
+  
+</head>
+
+<body>
+  <div id="app">
+    <h2>Set Your Weekly Goal</h2>
+
+    <label>Workouts per week:</label>
+    <input type="number" id="goal" min="1" max="100" />
+
+    <label>Your reward:</label>
+    <input type="text" id="reward" placeholder="ex:boba,snack..." />
+
+  <label>Choose a background:</label>
+    <div id="bg-options">
+      <img src="../field.gif" data-bg="field.gif" class="bg-thumb">
+      <img src="../flower_field.gif" data-bg="flower_field.gif" class="bg-thumb">
+      <img src="../mountain.gif" data-bg="mountain.gif" class="bg-thumb">
+    </div>
+
+
+    <button onclick="saveAndGo()">Start Tracking</button>
+  
+  </div>
+
+  <script>
+  let selectedBg = "";
+
+  // prefill if user chose one before
+  const savedBg = localStorage.getItem('background');
+  if (savedBg) {
+    selectedBg = savedBg;
+  }
+
+  // highlight previously selected bg + set up click
+  document.querySelectorAll(".bg-thumb").forEach(img => {
+    if (img.dataset.bg === savedBg) {
+      img.classList.add("selected");
+    }
+
+    img.addEventListener("click", () => {
+      document.querySelectorAll(".bg-thumb").forEach(i =>
+        i.classList.remove("selected")
+      );
+      img.classList.add("selected");
+      selectedBg = img.dataset.bg;
+    });
+  });
+
+  function saveAndGo() {
+  // 🔥 reset old tracking data so this is a fresh period
+  localStorage.removeItem('popupHistory');
+  localStorage.removeItem('rewardUsedWeeks');
+  localStorage.removeItem('rewardResetOffsets');
+  // (optional: localStorage.removeItem('logs'); if you want to reset all workouts too)
+
+  const goal = document.getElementById('goal').value;
+  const reward = document.getElementById('reward').value;
+
+  if (!goal) {
+    alert("Enter a goal first!");
+    return;
+  }
+
+  if (!selectedBg) {
+    alert("Choose a background image!");
+    return;
+  }
+
+  localStorage.setItem('goal', goal);
+  localStorage.setItem('reward', reward || "");
+  localStorage.setItem('background', selectedBg);
+
+  window.location.href = "tracker.html";
+}
+
+</script>
+
+</body>
+</html>
